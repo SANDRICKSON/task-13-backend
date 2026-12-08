@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const cors = require('cors');
 const connectDB = require('./config/db');
 const userRoutes = require('./routes/userRoutes');
 const projectsRoutes = require('./routes/projectsRoutes');
@@ -9,20 +10,42 @@ const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// დაშვებული Frontend მისამართების სია (CORS კონფიგურაცია)
+const defaultOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+  'http://localhost:3000'
+];
+
+const envOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const allowedOrigins = [...new Set([...defaultOrigins, ...envOrigins])];
+
+const corsOptions = {
+  origin(origin, callback) {
+    // Curl, Postman ან server-to-server მოთხოვნებს origin არ აქვთ
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    const corsError = new Error(`CORS აკრძალვა: მისამართი ${origin} არ არის დაშვებული.`);
+    corsError.status = 403;
+    return callback(corsError);
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true
+};
+
+// CORS middleware (React Frontend-თან უსაფრთხო კავშირისთვის)
+app.use(cors(corsOptions));
+
 // Body parser middleware (JSON მოთხოვნების დასამუშავებლად)
 app.use(express.json());
-
-// CORS headers (ხელს უწყობს Frontend-თან და გარე კლიენტებთან შეუფერხებელ კავშირს)
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(204);
-  }
-  next();
-});
 
 // Root endpoint - API-ის ინფორმაცია და ხელმისაწვდომი რესურსები
 app.get('/', (req, res) => {

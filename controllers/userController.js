@@ -6,7 +6,7 @@ const User = require('../models/User');
  */
 const getAllUsers = async (req, res, next) => {
   try {
-    const users = await User.find().sort({ createdAt: -1 });
+    const users = await User.find().select('-password').sort({ createdAt: -1 });
     res.status(200).json(users);
   } catch (error) {
     next(error);
@@ -27,7 +27,7 @@ const getUserById = async (req, res, next) => {
       });
     }
 
-    const user = await User.findById(id);
+    const user = await User.findById(id).select('-password');
 
     if (!user) {
       return res.status(404).json({
